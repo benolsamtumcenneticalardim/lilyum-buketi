@@ -28,11 +28,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #davet{position:fixed;inset:0;border:0;padding:0 24px;text-wrap:balance;background:none;color:#f3dfe6;font:italic 22px Georgia,serif;letter-spacing:.04em;cursor:pointer;transition:opacity .8s;animation:nefes 3s ease-in-out infinite}
 #davet.git{opacity:0;pointer-events:none;animation:none}
 @keyframes nefes{50%{color:#a9808d}}
-#oklar{position:fixed;left:50%;top:calc(37.5% + min(24.5vh,52vw));transform:translate(-50%,-50%);padding:9px 16px 7px;border-radius:99px;background:#1a0d13c9;opacity:0;pointer-events:none;transition:opacity .5s}
+#oklar{position:fixed;left:50%;top:calc(37.5% + min(24.5vh,52vw));transform:translate(-50%,-50%);opacity:0;pointer-events:none;transition:opacity .6s}
 #oklar.ac{opacity:1}
-#oklar svg{display:block;width:112px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#oklar g{animation:kay 1.1s ease-in-out infinite alternate}
-@keyframes kay{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+#oklar>svg{display:block;width:176px;overflow:visible;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 7px #000)}
+#oklar text{font:bold 7.6px Consolas,Menlo,monospace;fill:#ffdbe7}
+#oklar .ok{fill:none;stroke:url(#harf);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+#oklar .el{fill:url(#harf);animation:kay 1.1s ease-in-out infinite alternate}
+@keyframes kay{from{transform:translateX(-6px)}to{transform:translateX(6px)}}
 #not{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#000b;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s;perspective:1100px;cursor:pointer}
 #not.ac{opacity:1;visibility:visible}
 #kagit{position:relative;box-sizing:border-box;width:min(100%,400px);min-height:280px;max-height:80vh;overflow:auto;padding:34px 30px 24px;border-radius:3px;
@@ -54,7 +56,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <div id="panel"><div id="akis"></div></div>
 <div id="muzik"><div id="calar"></div></div>
 <button id="davet">lütfen çiçekler için dokunun Doğa hanım</button>
-<div id="oklar" aria-hidden="true"><svg viewBox="0 0 76 32"><path d="M17 16H6m5-5-5 5 5 5M59 16h11m-5-5 5 5-5 5"/><g><path fill="#fff3" transform="translate(26 4)" d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L6 14V4a2 2 0 0 1 4 0v5.500a2 2 0 0 1 4 0V10a2 2 0 0 1 4 0z"/></g></svg></div>
+<div id="oklar" aria-hidden="true"><svg viewBox="0 0 176 76"><defs><pattern id="harf" width="60" height="21" patternUnits="userSpaceOnUse"><rect width="60" height="21" fill="#a9577a"/><text x="-60" y="5.8" textLength="60">seni seviyorum </text><text x="0" y="5.8" textLength="60">seni seviyorum </text><text x="60" y="5.8" textLength="60">seni seviyorum </text><text x="-72" y="12.8" textLength="60">seni seviyorum </text><text x="-12" y="12.8" textLength="60">seni seviyorum </text><text x="48" y="12.8" textLength="60">seni seviyorum </text><text x="-84" y="19.8" textLength="60">seni seviyorum </text><text x="-24" y="19.8" textLength="60">seni seviyorum </text><text x="36" y="19.8" textLength="60">seni seviyorum </text></pattern></defs><path class="ok" d="M56 62C36 59 20 51 12 37M8 54l3-18 17 6M120 62c20-3 36-11 44-25M168 54l-3-18-17 6"/><g class="el"><path d="M106 34a5 5 0 0 1 10 0v10c0 13-9 22-22 22h-5c-8 0-13-3-17-7L62 48c-5-6 2-13 8-8l6 5V13a5.500 5.500 0 0 1 11 0v17a5 5 0 0 1 10 0v2a5 5 0 0 1 9 2z"/></g></svg></div>
 <div id="not" role="dialog" aria-label="Not"><div id="kagit"><h1>Doğaya bir kala</h1>
 <p>Aksine gözlerimin duygusuz bakışlarına ben dünyaya karşı epey heyecanlıyım</p>
 <p>Deneyim bozuntusu kopuk hedeflerim başaramamak korkusu içindeyim</p>
@@ -671,15 +673,15 @@ function start() {
 
   const fixed = /t=([\d.]+)/.exec(location.hash);
   let begin = Infinity;
-  const bloom = () => { if (begin === Infinity) begin = performance.now(); };
+  const bloom = () => { if (begin === Infinity) { begin = performance.now(); hint(); } };
   let held = null, dragged = false;
   canvas.addEventListener("pointerdown", e => { if (held) return; held = { id: e.pointerId, x: e.clientX, aim }; dragged = false; canvas.setPointerCapture(e.pointerId); });
   // ilk dokunuştan sonra: buketin çevrilebildiğini gösteren oklar
   const arrows = document.getElementById("oklar");
-  document.getElementById("davet").addEventListener("click", () => {
-    setTimeout(() => arrows.classList.add("ac"), 1500);
-    setTimeout(() => arrows.classList.remove("ac"), 4000);
-  }, { once: true });
+  const hint = () => {
+    setTimeout(() => arrows.classList.add("ac"), 5000);
+    setTimeout(() => arrows.classList.remove("ac"), 7600);
+  };
   canvas.addEventListener("pointermove", e => {
     if (!held || e.pointerId !== held.id) return;
     const dx = e.clientX - held.x; if (abs(dx) > 8) dragged = true;

@@ -679,8 +679,8 @@ function start() {
   // ilk dokunuştan sonra: buketin çevrilebildiğini gösteren oklar
   const arrows = document.getElementById("oklar");
   const hint = () => {
-    setTimeout(() => arrows.classList.add("ac"), 5000);
-    setTimeout(() => arrows.classList.remove("ac"), 7600);
+    setTimeout(() => arrows.classList.add("ac"), 8000);
+    setTimeout(() => arrows.classList.remove("ac"), 10600);
   };
   canvas.addEventListener("pointermove", e => {
     if (!held || e.pointerId !== held.id) return;

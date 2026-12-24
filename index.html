@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lilyum Buketi</title>
+<meta name="description" content="Dokununca açan bir buket lilyum">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lilyum Buketi">
+<meta property="og:description" content="Dokununca açan bir buket lilyum">
+<meta property="og:url" content="https://benolsamtumcenneticalardim.github.io/lilyum-buketi/">
+<meta property="og:image" content="https://benolsamtumcenneticalardim.github.io/lilyum-buketi/onizleme.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
@@ -19,6 +28,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #davet{position:fixed;inset:0;border:0;padding:0 24px;text-wrap:balance;background:none;color:#f3dfe6;font:italic 22px Georgia,serif;letter-spacing:.04em;cursor:pointer;transition:opacity .8s;animation:nefes 3s ease-in-out infinite}
 #davet.git{opacity:0;pointer-events:none;animation:none}
 @keyframes nefes{50%{color:#a9808d}}
+#not{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#000b;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s;perspective:1100px;cursor:pointer}
+#not.ac{opacity:1;visibility:visible}
+#kagit{position:relative;box-sizing:border-box;width:min(100%,400px);min-height:280px;max-height:80vh;overflow:auto;padding:44px 32px 56px;border-radius:3px;
+  background:linear-gradient(#0000 49.8%,#0000000d 50%,#0000 50.6%),#f7eedb;color:#4a2b35;font:italic 20px/1.65 Georgia,serif;white-space:pre-line;box-shadow:0 18px 60px #000a;
+  transform:rotateX(-88deg) scale(.5);transition:transform .9s cubic-bezier(.2,.9,.3,1.1)}
+#not.ac #kagit{transform:rotate(-1.2deg)}
+#kagit::after{content:"♥";position:absolute;right:26px;bottom:16px;color:#c2274f;font-style:normal}
+@media (prefers-reduced-motion:reduce){#kagit{transition:none}}
 #muzik{position:fixed;right:6px;bottom:6px;width:32px;height:18px;border-radius:4px;overflow:hidden;opacity:0;pointer-events:none;transition:opacity 1.2s}
 #muzik.ac{opacity:1;pointer-events:auto}
 #muzik iframe{width:100%;height:100%;border:0;display:block}
@@ -29,6 +46,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <div id="panel"><div id="akis"></div></div>
 <div id="muzik"><div id="calar"></div></div>
 <button id="davet">lütfen çiçekler için dokunun Doğa hanım</button>
+<div id="not" role="dialog" aria-label="Not"><div id="kagit"></div></div>
 <div id="hata">Bu tarayıcı 3B çizimi açamadı. Chrome veya Edge ile deneyin.</div>
 <script id="kod">
 // lilyum buketi: her yaprak bir formül, her nokta bir harf
@@ -47,7 +65,7 @@ const random = seed => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const PETAL = 0, STEM = 1, LEAF = 2, RIBBON = 3, POLLEN = 4, FILAMENT = 5;
+const PETAL = 0, STEM = 1, LEAF = 2, RIBBON = 3, POLLEN = 4, FILAMENT = 5, WING = 6, PAPER = 7;
 const WORDS = Array(6).fill("seni seviyorum ");
 const STRIDE = 14;
 
@@ -252,6 +270,33 @@ function buildBow() {
   return mesh;
 }
 
+// ---- arkadaki not kâğıdı ----
+const NOTE = (u, w) => {
+  const x = (w - 0.5) * 1.36, y = (0.5 - u) * 0.94, t = -0.10;
+  return [x * cos(t) - y * sin(t), -1.50 + x * sin(t) + y * cos(t), -0.74 + 0.07 * (w * 2 - 1) ** 2 - 0.10 * u * u];
+};
+function buildNote() {
+  const mesh = new Mesh();
+  mesh.surface(12, 16, NOTE, { mat: PAPER, anchor: () => [0, KNOT[1], -0.35], birth: () => 3.2 });
+  return mesh;
+}
+// ---- kelebek: tek kanat, iki yana çizilir ----
+function buildWing(kind) {
+  const mesh = new Mesh(), o = { mat: WING, extra: kind };
+  mesh.surface(10, 30, (u, w) => {
+    const q = -1.35 + w * 2.65;
+    const r = 0.10 + 0.95 * exp(-(((q - 0.62) / 0.52) ** 2)) + 0.70 * exp(-(((q + 0.68) / 0.40) ** 2));
+    return [r * u * cos(q), r * u * sin(q), 0.05 * u * u];
+  }, o);
+  return mesh;
+}
+function buildBody() {
+  const mesh = new Mesh(), o = { mat: WING, extra: 2 };
+  mesh.tube(u => [0, -0.42 + u * 0.78, 0.02], u => 0.055 * sin(PI * (u * 0.92 + 0.04)) ** 0.6, 10, 8, o);
+  for (const s of [-1, 1]) mesh.tube(u => [s * 0.20 * u, 0.32 + 0.36 * u, 0.02 + 0.10 * u * u], u => 0.012 + 0.014 * smooth(0.85, 1, u), 8, 5, o);
+  return mesh;
+}
+
 // ---- ekran kartı ----
 const GROW = `
 uniform float T; uniform vec3 spin; uniform vec4 cam; uniform float loose; uniform mat3 turn; uniform vec3 offset;
@@ -322,6 +367,26 @@ void main(){
   else if (m == 2) { c = mix(vec3(.13,.37,.14), vec3(.30,.55,.22), u) * (.86 + .14*sin(v*24.)); c = mix(c, vec3(.45,.65,.32), exp(-pow(v/.07,2.))*.5); shine = .28; through = .12; }
   else if (m == 3) { c = vec3(.90,.79,.62) * (1. - .02*sin(v*90.)); c *= 1. - .22*smoothstep(.93,.97,av)*(1.-smoothstep(.97,1.,av)); gloss = 20.; shine = .55; wrap = 0.; through = .06; }
   else if (m == 4) { c = mix(vec3(.50,.17,.05), vec3(.78,.34,.09), hash(floor(q*vec2(14.,9.)))); shine = .05; }
+  else if (m == 6) {
+    if (ex > 1.5) c = vec3(.20,.14,.15);
+    else {
+      vec3 tone = ex < .5 ? vec3(.36,.64,1.) : vec3(1.,.70,.24);
+      c = mix(tone, vec3(1.), .45 * (1. - u));
+      c *= 1. - .35 * exp(-pow((fract(v*4.5) - .5)/.10, 2.)) * smoothstep(.15,.4,u);
+      c = mix(c, vec3(.10,.07,.12), smoothstep(.74,.86,u));
+      c = mix(c, vec3(1.), smoothstep(.84,.88,u) * (1.-smoothstep(.93,.96,u)) * step(.55, sin(v*34.)));
+    }
+    shine = .2; through = .8; wrap = .8; dark = 1.5;
+  }
+  else if (m == 7) {
+    c = vec3(.98,.94,.84) * (1. - .02*hash(floor(q*vec2(60.,60.))));
+    c *= 1. - .10 * smoothstep(.95,1.,max(av, abs(u*2.-1.)));
+    c = mix(c, vec3(.62,.50,.50), .45 * step(abs(fract(u*7.) - .5), .05) * step(av,.80) * step(.12,u) * step(u,.88));
+    vec2 h = vec2(v*.68, (.5-u)*.94) / .20; h.y += .1;
+    float k = h.x*h.x + h.y*h.y - 1.;
+    c = mix(c, vec3(.80,.12,.28), 1. - smoothstep(-.02,.06, k*k*k - h.x*h.x*h.y*h.y*h.y));
+    shine = .05; wrap = .6; through = .1;
+  }
   else { c = ex > .5 ? mix(vec3(.72,.82,.45), vec3(.66,.28,.42), smoothstep(.9,.95,u)) : vec3(.86,.90,.62); shine = .2; }
   float lit = 0.;
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) lit += texture(shade, vec3(S.xy + vec2(x,y)*.0011, S.z - .0035));
@@ -357,6 +422,26 @@ void main(){
   if (s < .10) discard;
   color = vec4(vec3(1.,.93,.88)*min(1.,s), 0.);
 }`;
+// ateş böcekleri: buketin çevresinde gezinen, yanıp sönen ışıklar
+const FIREFLY_V = HEAD + `
+uniform float T, size, angle; uniform vec4 cam; out float glow;
+float h(float x){ return fract(sin(x*78.233)*43758.5453); }
+void main(){
+  float i = float(gl_VertexID) + 1., a = h(i)*6.283 + angle + T*(h(i+40.)-.5)*.35;
+  float r = 1.7 + 1.1*h(i+7.) + .25*sin(T*.7 + i);
+  vec3 p = vec3(r*sin(a) + .2*sin(T*.9+i*2.), mix(-2.6, 4.6, h(i+21.)) + .35*sin(T*.5+i*1.7), r*cos(a));
+  glow = pow(.5 + .5*sin(T*(.9+.8*h(i+3.)) + i*2.4), 3.) * smoothstep(4., 8., T);
+  float d = 16. - p.z;
+  gl_Position = vec4(p.x*cam.x, (p.y-cam.z)*cam.y + cam.w*d, (d-16.)/8.*d, d);
+  gl_PointSize = size * (.7 + .6*h(i+12.)) * 16./d;
+}`;
+const FIREFLY_F = HEAD + `
+in float glow; out vec4 color;
+void main(){
+  float r = length(gl_PointCoord*2.-1.), s = (exp(-r*r*40.) * 1.2 + exp(-r*r*5.) * .38 * (1.-r)) * glow;
+  if (r > 1. || s < .01) discard;
+  color = vec4(mix(vec3(.75,1.,.25), vec3(1.,1.,.75), exp(-r*r*40.)) * s, 0.);
+}`;
 const FULL_V = HEAD + `void main(){ gl_Position = vec4(vec2(gl_VertexID&1, gl_VertexID>>1)*4.-1., 0., 1.); }`;
 // her hücreye bir harf bas: seni seviyorum
 const LETTER_F = HEAD + `
@@ -366,7 +451,7 @@ void main(){
   int m = int(texelFetch(scene, ivec2(mid), 0).a*255./25. + .5) - 1;
   vec3 fine = textureLod(scene, uv, 0.).rgb, coarse = textureLod(scene, mid/screen, 2.).rgb;
   vec3 c = fine;
-  if (m >= 0) {
+  if (m >= 0 && m < 6) {
     float row = floor(screen.y/cell.y) - id.y;
     float k = float((int(id.x) + int(row)*3) % int(lengths[m]));
     vec2 g = fract(f/cell); g.y = 1. - g.y;
@@ -418,7 +503,7 @@ function start() {
     return { p, at: name => name in cache ? cache[name] : (cache[name] = gl.getUniformLocation(p, name)) };
   };
   const scene = program(SCENE_V, SCENE_F), shadow = program(SHADOW_V, SHADOW_F);
-  const spark = program(SPARK_V, SPARK_F), letter = program(FULL_V, LETTER_F);
+  const spark = program(SPARK_V, SPARK_F), letter = program(FULL_V, LETTER_F), firefly = program(FIREFLY_V, FIREFLY_F);
 
   const upload = (mesh, old) => {
     const g = old || { vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer() };
@@ -435,7 +520,8 @@ function start() {
     return g;
   };
   const lilies = HEADS.map((h, k) => new Lily(h, k));
-  const still = [upload(buildGreens(lilies)), upload(buildBow())];
+  const still = [upload(buildGreens(lilies)), upload(buildBow()), upload(buildNote())];
+  const wings = [upload(buildWing(0)), upload(buildWing(1))], body = upload(buildBody());
   const petal = new Mesh();
   petal.surface(14, 8, (u, w) => {
     const v = w * 2 - 1, half = 0.075 * sin(PI * (u * 0.94 + 0.04) ** 0.8);
@@ -487,9 +573,9 @@ function start() {
   const drift = Array.from({ length: 13 }, (_, i) => ({
     x: (rnd() - 0.5) * 5, z: i % 3 ? 1.5 + rnd() * 0.6 : -1.6, wait: 5 + i * 0.9, fall: 10 + rnd() * 6, a: rnd() * TAU, b: 0.5 + rnd(), size: 0.7 + rnd() * 0.6,
   }));
-  let yaw = 0, aim = 0; // parmakla çevirme
+  let yaw = 0, aim = 0, angle = 0; // parmakla çevirme
   function drawAll(prog, T) {
-    const angle = yaw + 0.24 * sin(T * 0.33);
+    angle = yaw + 0.24 * sin(T * 0.33);
     gl.useProgram(prog.p);
     gl.uniform1f(prog.at("T"), T); gl.uniform1f(prog.at("loose"), 0);
     gl.uniform3f(prog.at("spin"), cos(angle), sin(angle), 0); gl.uniform4f(prog.at("cam"), ...cam);
@@ -507,6 +593,34 @@ function start() {
       gl.drawElements(gl.TRIANGLES, drifter.count, gl.UNSIGNED_INT, 0);
     }
   }
+  const butterflies = [
+    { wait: 6, phase: 0.6, speed: 0.42, high: 2.4, size: 0.40, kind: 0 },
+    { wait: 8.5, phase: 3.4, speed: -0.34, high: 1.3, size: 0.34, kind: 1 },
+    { wait: 11, phase: 5.2, speed: 0.30, high: 3.2, size: 0.30, kind: 0 },
+  ];
+  function drawButterflies(T) {
+    for (const b of butterflies) {
+      const t = T - b.wait; if (t < 0) continue;
+      const at = t => {
+        const q = b.phase + t * b.speed + angle, far = 1 + 1.6 * (1 - smooth(0, 5, t));
+        const r = (2.35 + 0.22 * sin(t * 0.9 + b.phase)) * far;
+        return [r * sin(q), b.high + 0.55 * sin(t * 0.6 + b.phase) + 0.10 * sin(t * 3.1) + (far - 1) * 1.5, r * cos(q)];
+      };
+      const p = at(t), go = unit(sub(at(t + 0.05), p));
+      const f = unit([go[0] * 0.65, 0.8, go[2] * 0.65]), r = unit(cross(go, [0, 1, 0])), n = cross(r, f);
+      const flap = 0.45 + 0.75 * sin(t * 12 + b.phase) * (0.55 + 0.45 * sin(t * 0.8 + b.phase));
+      gl.uniform3f(scene.at("offset"), ...p);
+      const draw = (g, x, z) => {
+        gl.uniformMatrix3fv(scene.at("turn"), false, [...x, ...f, ...z].map(v => v * b.size));
+        gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
+      };
+      draw(body, r, n);
+      for (const s of [-1, 1]) {
+        const out = r.map(v => v * s);
+        draw(wings[b.kind], add(out.map(v => v * cos(flap)), n, sin(flap)), add(n.map(v => v * cos(flap)), out, -sin(flap)));
+      }
+    }
+  }
   function frame(T) {
     for (const l of lilies) { const mesh = l.build(l.back ? Math.floor(T * 8 + l.index / 9) / 8 : T); if (mesh) l.gpu = upload(mesh, l.gpu); }
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -516,10 +630,13 @@ function start() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, imageBuf); gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bindTexture(gl.TEXTURE_2D, shadeTex);
-    drawAll(scene, T); drawDrift(T);
+    drawAll(scene, T); drawDrift(T); drawButterflies(T);
     gl.useProgram(spark.p); gl.bindVertexArray(empty); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false);
     gl.uniform1f(spark.at("T"), T); gl.uniform1f(spark.at("size"), 15 * dpr); gl.uniform4f(spark.at("cam"), ...cam);
-    gl.drawArrays(gl.POINTS, 0, 42); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.drawArrays(gl.POINTS, 0, 42);
+    gl.useProgram(firefly.p); gl.uniform1f(firefly.at("T"), T); gl.uniform1f(firefly.at("size"), 34 * dpr);
+    gl.uniform1f(firefly.at("angle"), angle); gl.uniform4f(firefly.at("cam"), ...cam);
+    gl.drawArrays(gl.POINTS, 0, 30); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(letter.p);
     gl.bindTexture(gl.TEXTURE_2D, image); gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas);
@@ -549,6 +666,23 @@ function start() {
     if (dragged) aim = held.aim + dx / min(innerWidth, 600) * PI;
   });
   for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, e => { if (held && e.pointerId === held.id) held = null; });
+  // not: arkadan dokununca açılır, önden dokununca buket arkasını döner
+  const note = document.getElementById("not");
+  const onNote = e => {
+    const box = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([u, w]) => {
+      const [x, y, z] = NOTE(u, w), d = 16 - (z * cos(angle) - x * sin(angle));
+      return [((x * cos(angle) + z * sin(angle)) * cam[0] / d + 1) / 2 * innerWidth, (1 - (y - cam[2]) * cam[1] / d - cam[3]) / 2 * innerHeight];
+    });
+    const xs = box.map(p => p[0]), ys = box.map(p => p[1]);
+    return e.clientX > min(...xs) - 6 && e.clientX < max(...xs) + 6 && e.clientY > min(...ys) - 6 && e.clientY < max(...ys) + 6;
+  };
+  note.addEventListener("click", () => note.classList.remove("ac"));
+  addEventListener("keydown", e => { if (e.key === "Escape") note.classList.remove("ac"); });
+  canvas.addEventListener("click", e => {
+    if (dragged || !onNote(e)) return;
+    e.stopImmediatePropagation();
+    if (cos(angle) < 0.1) note.classList.add("ac"); else aim = (Math.floor(yaw / TAU) * 2 + 1) * PI;
+  });
   canvas.addEventListener("click", () => { if (!dragged && begin !== Infinity) begin = performance.now(); });
   song(bloom);
   const view = /a=(-?[\d.]+)/.exec(location.hash);

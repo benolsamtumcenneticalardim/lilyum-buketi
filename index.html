@@ -53,7 +53,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <p>Aksine gözlerimin duygusuz bakışlarına ben dünyaya karşı epey heyecanlıyım</p>
 <p>Deneyim bozuntusu kopuk hedeflerim başaramamak korkusu içindeyim</p>
 <p>Önündeyim gözlerine bakıyorum ve üşüyen küçük ellerinin sebebiyim</p>
-<p>Beytepedeyim ve sadece benim bildiğim bir cennetteyim</p>
+<p>Beytepe’deyim ve sadece benim bildiğim bir cennetteyim</p>
 <small>26/09/26 01.34 Ankara</small></div></div>
 <div id="hata">Bu tarayıcı 3B çizimi açamadı. Chrome veya Edge ile deneyin.</div>
 <script id="kod">
@@ -691,7 +691,14 @@ function start() {
     e.stopImmediatePropagation();
     if (cos(angle) < 0.1) note.classList.add("ac"); else aim = (Math.floor(yaw / TAU) * 2 + 1) * PI;
   });
-  canvas.addEventListener("click", () => { if (!dragged && begin !== Infinity) begin = performance.now(); });
+  // çift dokununca baştan açar
+  let last = { t: -1e4, x: 0, y: 0 };
+  canvas.addEventListener("click", e => {
+    if (dragged || begin === Infinity) return;
+    const t = performance.now(), twice = t - last.t < 380 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40;
+    last = { t: twice ? -1e4 : t, x: e.clientX, y: e.clientY };
+    if (twice) begin = t;
+  });
   song(bloom);
   const view = /a=(-?[\d.]+)/.exec(location.hash);
   if (view) yaw = aim = view[1] * PI / 180;

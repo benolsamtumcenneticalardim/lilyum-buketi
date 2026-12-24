@@ -28,6 +28,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #davet{position:fixed;inset:0;border:0;padding:0 24px;text-wrap:balance;background:none;color:#f3dfe6;font:italic 22px Georgia,serif;letter-spacing:.04em;cursor:pointer;transition:opacity .8s;animation:nefes 3s ease-in-out infinite}
 #davet.git{opacity:0;pointer-events:none;animation:none}
 @keyframes nefes{50%{color:#a9808d}}
+#oklar{position:fixed;top:50%;left:50%;width:min(88%,380px);display:flex;justify-content:space-between;transform:translate(-50%,-50%);opacity:0;pointer-events:none;transition:opacity .7s}
+#oklar.ac{opacity:1}
+#oklar svg{width:54px;height:54px;fill:none;stroke:#ffe3ec;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 7px #ff7eb0);animation:sola 1.3s ease-in-out infinite}
+#oklar svg+svg{animation-name:saga}
+@keyframes sola{50%{transform:translateX(-9px)}}
+@keyframes saga{50%{transform:translateX(9px)}}
 #not{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#000b;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s;perspective:1100px;cursor:pointer}
 #not.ac{opacity:1;visibility:visible}
 #kagit{position:relative;box-sizing:border-box;width:min(100%,400px);min-height:280px;max-height:80vh;overflow:auto;padding:34px 30px 24px;border-radius:3px;
@@ -49,6 +55,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <div id="panel"><div id="akis"></div></div>
 <div id="muzik"><div id="calar"></div></div>
 <button id="davet">lütfen çiçekler için dokunun Doğa hanım</button>
+<div id="oklar" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M43 17C36 29 22 32 7 25M16 16 7 25l11 7"/></svg><svg viewBox="0 0 48 48"><path d="M5 17c7 12 21 15 36 8M32 16l9 9-11 7"/></svg></div>
 <div id="not" role="dialog" aria-label="Not"><div id="kagit"><h1>Doğaya bir kala</h1>
 <p>Aksine gözlerimin duygusuz bakışlarına ben dünyaya karşı epey heyecanlıyım</p>
 <p>Deneyim bozuntusu kopuk hedeflerim başaramamak korkusu içindeyim</p>
@@ -668,6 +675,12 @@ function start() {
   const bloom = () => { if (begin === Infinity) begin = performance.now(); };
   let held = null, dragged = false;
   canvas.addEventListener("pointerdown", e => { if (held) return; held = { id: e.pointerId, x: e.clientX, aim }; dragged = false; canvas.setPointerCapture(e.pointerId); });
+  // ilk dokunuştan sonra: buketin çevrilebildiğini gösteren oklar
+  const arrows = document.getElementById("oklar");
+  document.getElementById("davet").addEventListener("click", () => {
+    setTimeout(() => arrows.classList.add("ac"), 1500);
+    setTimeout(() => arrows.classList.remove("ac"), 4000);
+  }, { once: true });
   canvas.addEventListener("pointermove", e => {
     if (!held || e.pointerId !== held.id) return;
     const dx = e.clientX - held.x; if (abs(dx) > 8) dragged = true;

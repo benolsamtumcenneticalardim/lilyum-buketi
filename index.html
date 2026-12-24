@@ -81,7 +81,7 @@ const random = seed => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const PETAL = 0, STEM = 1, LEAF = 2, RIBBON = 3, POLLEN = 4, FILAMENT = 5, WING = 6, PAPER = 7;
+const PETAL = 0, STEM = 1, LEAF = 2, RIBBON = 3, POLLEN = 4, FILAMENT = 5, WING = 6, PAPER = 7, PUFF = 8;
 const WORDS = Array(6).fill("seni seviyorum ");
 const STRIDE = 14;
 
@@ -127,13 +127,13 @@ const HEADS = [
   [0.02, 1.55, 1.05, 1.08, 1.00], [-1.12, 1.12, 0.62, 0.96, 0.94], [1.15, 1.20, 0.58, 0.96, 1.00],
   [-0.78, 2.45, 0.62, 1.02, 0.96], [0.85, 2.52, 0.60, 1.02, 1.00], [0.05, 3.42, 0.20, 1.00, 0.92],
   [-1.68, 2.10, -0.15, 0.88, 0.90], [1.75, 2.15, -0.20, 0.88, 0.86],
-  [-1.18, 3.42, -0.25, 0.80, 0.55], [1.22, 3.52, -0.25, 0.80, 0.50],
+  [-1.18, 3.42, -0.25, 0.90, 0.84], [1.22, 3.52, -0.25, 0.90, 0.80],
   [-0.50, 4.25, -0.30, 0.98, 0.0], [0.62, 4.38, -0.30, 1.02, 0.0],
   [-1.98, 3.12, -0.40, 0.92, 0.0], [2.02, 3.08, -0.40, 0.92, 0.0],
   // buketin arkası: son sayı 1 ise çiçek arkaya bakar
   [-0.04, 1.50, -1.25, 1.06, 1.00, 1], [1.10, 1.15, -0.95, 0.96, 0.96, 1], [-1.14, 1.22, -0.95, 0.96, 1.00, 1],
   [0.80, 2.42, -1.00, 1.02, 1.00, 1], [-0.84, 2.50, -1.00, 1.02, 0.94, 1], [-0.04, 3.40, -0.85, 1.00, 0.96, 1],
-  [1.62, 2.02, -0.85, 0.88, 0.88, 1], [-1.66, 2.12, -0.85, 0.88, 0.92, 1], [1.10, 3.36, -0.80, 0.80, 0.60, 1],
+  [1.62, 2.02, -0.85, 0.88, 0.88, 1], [-1.66, 2.12, -0.85, 0.88, 0.92, 1], [1.10, 3.36, -0.80, 0.90, 0.84, 1],
 ];
 
 const bud0 = open => open < 0.01;
@@ -142,6 +142,7 @@ class Lily {
     this.back = back;
     const rnd = this.rnd = random(91 + index * 17);
     this.size = size * (open < 0.3 ? 0.9 : 1.13); this.target = open; this.index = index;
+    this.tone = index % 3 === 1 ? 0.8 : 0;
     this.steps = bud0(open) ? 0 : 8; this.keys = [];
     const bud = open < 0.3;
     this.axis = unit(bud ? [x * 0.32, 1, 0.22] : [x * 0.50, (y - 1.75) * 0.42, back ? -1.15 : 1.15]);
@@ -287,6 +288,27 @@ function buildBow() {
   return mesh;
 }
 
+// ---- cipso: aralardaki küçük beyaz çiçekler ----
+function buildPuffs() {
+  const mesh = new Mesh(), rnd = random(71), heart = [0, 2.45, -0.1];
+  for (let k = 0; k < 46; k++) {
+    const h = 1 - 1.45 * (k + 0.5) / 46, q = k * 2.39996, ring = sqrt(1 - h * h), dir = [cos(q) * ring, h, sin(q) * ring];
+    if (abs(dir[2]) > 0.72 && k % 3) continue;
+    const far = 0.90 + rnd() * 0.17, tip = [heart[0] + dir[0] * 2.25 * far, heart[1] + dir[1] * 2.15 * far, heart[2] + dir[2] * 1.75 * far];
+    const root = add(heart, dir, 0.4), birth = 3.4 + rnd() * 2.2, o = { anchor: () => root, birth: () => birth };
+    const mid = add(root, sub(tip, root), 0.62);
+    mesh.tube(bezier(root, add(root, dir, 0.4), mid, mid), () => 0.010, 6, 4, { ...o, mat: LEAF });
+    for (let j = 0; j < 11; j++) {
+      const p = add(tip, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], 0.74), size = 0.022 + rnd() * 0.026, twist = rnd() * TAU;
+      mesh.tube(bezier(mid, add(mid, dir, 0.12), add(p, dir, -0.1), p), () => 0.005, 4, 3, { ...o, mat: LEAF });
+      mesh.surface(4, 8, (u, w) => {
+        const a = u * PI, b = w * TAU, wave = 1 + 0.22 * sin(b * 5 + twist) * sin(a);
+        return [p[0] + size * sin(a) * cos(b) * wave, p[1] + size * cos(a) * 0.85, p[2] + size * sin(a) * sin(b) * wave];
+      }, { ...o, mat: PUFF });
+    }
+  }
+  return mesh;
+}
 // ---- arkadaki not kâğıdı ----
 const NOTE = (u, w) => {
   const x = (w - 0.5) * 1.36, y = (0.5 - u) * 0.94, t = -0.10;
@@ -354,7 +376,7 @@ const SHADOW_V = HEAD + GROW + `void main(){ vec3 n; gl_Position = vec4(lightSpa
 const SHADOW_F = HEAD + `void main(){}`;
 const SCENE_F = HEAD + `
 in vec3 P, N, S; in vec2 q; in float kind, ex; out vec4 color;
-uniform highp sampler2DShadow shade;
+uniform highp sampler2DShadow shade; uniform float T, tone;
 const vec3 L = normalize(vec3(-.42,.70,.72));
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
@@ -366,7 +388,7 @@ void main(){
   vec3 c;
   if (m == 0) {
     float band = (1. - smoothstep(.30, .92, av + .05*sin(u*31.+v*5.))) * smoothstep(.02,.26,u) * (1. - .55*smoothstep(.72,1.,u));
-    c = mix(vec3(1.,.955,.965), vec3(.955,.36,.58), band * (inside ? .92 : .50));
+    c = mix(mix(vec3(1.,.955,.965), vec3(1.,.80,.89), tone), mix(vec3(.965,.33,.57), vec3(.86,.10,.40), tone), band * (inside ? .95 : .55));
     c = mix(c, vec3(.80,.13,.38), exp(-pow(v/.065,2.)) * smoothstep(.1,.3,u) * (1.-smoothstep(.8,1.,u)) * .75);
     c *= 1. - .055 * (.5+.5*sin(v*46.)) - .03*sin(v*21.+u*3.);
     float throat = 1. - smoothstep(.05,.25,u);
@@ -386,6 +408,7 @@ void main(){
   else if (m == 2) { c = mix(vec3(.13,.37,.14), vec3(.30,.55,.22), u) * (.86 + .14*sin(v*24.)); c = mix(c, vec3(.45,.65,.32), exp(-pow(v/.07,2.))*.5); shine = .28; through = .12; }
   else if (m == 3) { c = vec3(.90,.79,.62) * (1. - .02*sin(v*90.)); c *= 1. - .22*smoothstep(.93,.97,av)*(1.-smoothstep(.97,1.,av)); gloss = 20.; shine = .55; wrap = 0.; through = .06; }
   else if (m == 4) { c = mix(vec3(.50,.17,.05), vec3(.78,.34,.09), hash(floor(q*vec2(14.,9.)))); shine = .05; }
+  else if (m == 8) { c = mix(vec3(.99,.95,.93), vec3(.96,.80,.86), smoothstep(.4,1.,u)); wrap = .5; through = .25; }
   else if (m == 6) {
     if (ex > 1.5) c = vec3(.20,.14,.15);
     else {
@@ -415,19 +438,29 @@ void main(){
   float rim = pow(1. - abs(face), 3.);
   float depth = mix(.34, 1., smoothstep(-1.1, 1.15, P.z));
   vec3 base = lin(c);
-  vec3 light = base * (diffuse * lit * 1.42 * vec3(1.,.965,.91) + max(0., -nl) * through * lit);
+  vec3 light = base * (diffuse * lit * 1.55 * vec3(1.,.965,.91) + max(0., -nl) * through * lit);
   light += base * (.13 + .10*n.y + .07*max(0.,dot(n, vec3(.8,.1,.5)))) * vec3(.88,.92,1.1);
   light += (pow(max(0.,dot(n,H)), gloss) * shine * lit + rim * .05) * vec3(1.,.95,.88);
+  if (m == 0) { // çiy damlaları
+    vec2 g = vec2(u*8., v*3.5 + 3.), id = floor(g);
+    float d = length(fract(g) - .3 - .4*vec2(hash(id+4.), hash(id+8.)));
+    float wink = pow(.5 + .5*sin(T*1.3 + hash(id+11.)*40. + P.x*3.), 8.);
+    light += smoothstep(.15,.02,d) * step(.62, hash(id+15.)) * (.12 + 1.5*wink) * lit * smoothstep(.2,.35,u) * vec3(1.,.97,.95);
+  }
+  if (m < 6 || m == 8) { // buketin üstünden geçen ışık
+    float sweep = (P.x + P.y*.45 - (mod(T, 8.)*2.4 - 6.5)) / .55;
+    light += base * exp(-sweep*sweep) * .75 * vec3(1.,.93,.86) * smoothstep(8., 10., T);
+  }
   light *= dark * depth;
   light = 1. - exp(-light * 1.45);
   color = vec4(pow(light, vec3(1./2.2)), (float(m) + 1.) * 25. / 255.);
 }`;
 const SPARK_V = HEAD + `
-uniform float T, size; uniform vec4 cam; out float glow;
+uniform float T, size; uniform vec4 cam; uniform vec3 area; out float glow;
 float h(float x){ return fract(sin(x*91.345)*47453.5453); }
 void main(){
   float i = float(gl_VertexID), a = T*(.16+.12*h(i+9.)) + h(i+3.), k = floor(a);
-  vec3 p = vec3((h(i+k)-.5)*5.6, mix(-2.4, 4.9, h(i*1.7+k)), 1.4*h(i+5.)-.2);
+  vec3 p = vec3((h(i+k)-.5)*2.3*area.x, mix(area.z, area.y + .4, h(i*1.7+k)), 1.4*h(i+5.)-.2);
   glow = pow(max(0., sin(fract(a)*3.14159)), 3.) * smoothstep(3.,6.,T);
   float d = 16. - p.z;
   gl_Position = vec4(p.x*cam.x, (p.y-cam.z)*cam.y + cam.w*d, (d-16.)/8.*d, d);
@@ -443,12 +476,12 @@ void main(){
 }`;
 // ateş böcekleri: buketin çevresinde gezinen, yanıp sönen ışıklar
 const FIREFLY_V = HEAD + `
-uniform float T, size, angle; uniform vec4 cam; out float glow;
+uniform float T, size, angle; uniform vec4 cam; uniform vec3 area; out float glow;
 float h(float x){ return fract(sin(x*78.233)*43758.5453); }
 void main(){
   float i = float(gl_VertexID) + 1., a = h(i)*6.283 + angle + T*(h(i+40.)-.5)*.35;
-  float r = 1.7 + 1.1*h(i+7.) + .25*sin(T*.7 + i);
-  vec3 p = vec3(r*sin(a) + .2*sin(T*.9+i*2.), mix(-2.6, 4.6, h(i+21.)) + .35*sin(T*.5+i*1.7), r*cos(a));
+  float r = 1.5 + (area.x*1.25 - 1.2)*h(i+7.) + .25*sin(T*.7 + i);
+  vec3 p = vec3(r*sin(a) + .2*sin(T*.9+i*2.), mix(area.z, area.y + .5, h(i+21.)) + .35*sin(T*.5+i*1.7), min(r, 2.8)*cos(a));
   glow = pow(.5 + .5*sin(T*(.9+.8*h(i+3.)) + i*2.4), 3.) * smoothstep(4., 8., T);
   float d = 16. - p.z;
   gl_Position = vec4(p.x*cam.x, (p.y-cam.z)*cam.y + cam.w*d, (d-16.)/8.*d, d);
@@ -478,7 +511,7 @@ void main(){
     c = mix(coarse, fine, .85) * (.66 + .62*ink);
   }
   vec3 bloom = textureLod(scene, uv, 4.).rgb*.45 + textureLod(scene, uv, 5.5).rgb*.35 + textureLod(scene, uv, 7.).rgb*.2;
-  color = vec4(c + bloom*bloom*.20, 1.);
+  color = vec4(c + bloom*bloom*.34, 1.);
 }`;
 
 // ---- şarkı: YouTube'un kendi oynatıcısı, 22. saniyeden ----
@@ -537,7 +570,7 @@ function start() {
     return g;
   };
   const lilies = HEADS.map((h, k) => new Lily(h, k));
-  const still = [upload(buildGreens(lilies)), upload(buildBow()), upload(buildNote())];
+  const still = [upload(buildGreens(lilies)), upload(buildBow()), upload(buildNote()), upload(buildPuffs())];
   check();
   // çiçeğin k. aşamasını hazırla
   const ready = (l, k) => {
@@ -581,7 +614,7 @@ function start() {
   gl.drawBuffers([gl.NONE]);
 
   const image = gl.createTexture(), depth = gl.createRenderbuffer(), imageBuf = gl.createFramebuffer(), atlas = gl.createTexture();
-  let W = 0, H = 0, cell = [5, 9], cam = [1, 1, 0, 0], dpr = 1, sharp = 2;
+  let W = 0, H = 0, cell = [5, 9], cam = [1, 1, 0, 0], dpr = 1, sharp = 2, area = [2.75, 5.2, -6.5];
   function resize() {
     dpr = min(sharp, devicePixelRatio || 1);
     W = canvas.width = max(1, Math.round(innerWidth * dpr)); H = canvas.height = max(1, Math.round(innerHeight * dpr));
@@ -598,6 +631,7 @@ function start() {
     const scale = min(0.735 * H / 8.6, W / 5.5);
     const middle = 1 - 2 * (0.375);
     cam = [2 * scale * 16 / W, 2 * scale * 16 / H, 0.78, middle];
+    area = [W / (2 * scale), 0.78 + 0.75 * H / (2 * scale), 0.5 - 1.25 * H / (2 * scale)];
     cell = [Math.round(4 * dpr), Math.round(7 * dpr)];
     const sheet = document.createElement("canvas"); sheet.width = cell[0] * 16; sheet.height = cell[1] * 6;
     const x = sheet.getContext("2d");
@@ -612,8 +646,9 @@ function start() {
   addEventListener("resize", resize); resize();
 
   const rnd = random(33);
-  const drift = Array.from({ length: 13 }, (_, i) => ({
-    x: (rnd() - 0.5) * 5, z: i % 3 ? 1.5 + rnd() * 0.6 : -1.6, wait: 5 + i * 0.9, fall: 10 + rnd() * 6, a: rnd() * TAU, b: 0.5 + rnd(), size: 0.7 + rnd() * 0.6,
+  const many = n => Math.round(n * clamp(area[0] / 2.75, 1, 4));
+  const drift = Array.from({ length: 52 }, (_, i) => ({
+    x: (rnd() - 0.5) * 2.2, z: i % 3 ? 1.5 + rnd() * 0.6 : -1.6, wait: 5 + (i % 13) * 0.9 + Math.floor(i / 13) * 0.4, fall: 14 + rnd() * 7, a: rnd() * TAU, b: 0.5 + rnd(), size: 0.7 + rnd() * 0.6,
   }));
   let shown = lilies, yaw = 0, aim = 0, angle = 0; // parmakla çevirme
   function drawAll(prog, T) {
@@ -623,18 +658,18 @@ function start() {
     gl.uniform3f(prog.at("spin"), cos(angle), sin(angle), 0); gl.uniform4f(prog.at("cam"), ...cam);
     for (const g of still) { gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); }
     for (const l of shown) if (T > l.birth) {
-      gl.uniform1f(prog.at("morph"), l.morph); gl.uniform1f(prog.at("opened"), l.open); gl.bindVertexArray(l.gpu.vao); gl.drawElements(gl.TRIANGLES, l.gpu.count, gl.UNSIGNED_INT, 0);
+      gl.uniform1f(prog.at("morph"), l.morph); gl.uniform1f(prog.at("opened"), l.open); gl.uniform1f(prog.at("tone"), l.tone); gl.bindVertexArray(l.gpu.vao); gl.drawElements(gl.TRIANGLES, l.gpu.count, gl.UNSIGNED_INT, 0);
     }
-    gl.uniform1f(prog.at("morph"), 0); gl.uniform1f(prog.at("opened"), -1);
+    gl.uniform1f(prog.at("morph"), 0); gl.uniform1f(prog.at("opened"), -1); gl.uniform1f(prog.at("tone"), 0);
   }
   function drawDrift(T) {
     gl.uniform1f(scene.at("loose"), 1); gl.bindVertexArray(drifter.vao);
-    for (const d of drift) {
+    for (const d of drift.slice(0, many(13))) {
       const t = T - d.wait; if (t < 0) continue;
       const f = (t % d.fall) / d.fall, a = d.a + t * d.b, b = d.a * 2 + t * d.b * 0.7, s = d.size;
       const [ca, sa, cb, sb] = [cos(a), sin(a), cos(b), sin(b)];
       gl.uniformMatrix3fv(scene.at("turn"), false, [ca * s, sa * s, 0, -sa * cb * s, ca * cb * s, sb * s, sa * sb * s, -ca * sb * s, cb * s]);
-      gl.uniform3f(scene.at("offset"), d.x + 0.45 * sin(t * 0.8 + d.a), 5.9 - f * 9.6, d.z);
+      gl.uniform3f(scene.at("offset"), d.x * area[0] + 0.45 * sin(t * 0.8 + d.a), area[1] + 0.7 - f * (area[1] - area[2] + 1), d.z);
       gl.drawElements(gl.TRIANGLES, drifter.count, gl.UNSIGNED_INT, 0);
     }
   }
@@ -678,10 +713,12 @@ function start() {
     drawAll(scene, T); drawDrift(T); drawButterflies(T);
     gl.useProgram(spark.p); gl.bindVertexArray(empty); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false);
     gl.uniform1f(spark.at("T"), T); gl.uniform1f(spark.at("size"), 15 * dpr); gl.uniform4f(spark.at("cam"), ...cam);
-    gl.drawArrays(gl.POINTS, 0, 42);
+    gl.uniform3f(spark.at("area"), ...area);
+    gl.drawArrays(gl.POINTS, 0, many(56));
     gl.useProgram(firefly.p); gl.uniform1f(firefly.at("T"), T); gl.uniform1f(firefly.at("size"), 34 * dpr);
     gl.uniform1f(firefly.at("angle"), angle); gl.uniform4f(firefly.at("cam"), ...cam);
-    gl.drawArrays(gl.POINTS, 0, 30); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.uniform3f(firefly.at("area"), ...area);
+    gl.drawArrays(gl.POINTS, 0, many(40)); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(letter.p);
     gl.bindTexture(gl.TEXTURE_2D, image); gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas);

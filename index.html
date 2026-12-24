@@ -136,11 +136,13 @@ const HEADS = [
   [1.62, 2.02, -0.85, 0.88, 0.88, 1], [-1.66, 2.12, -0.85, 0.88, 0.92, 1], [1.10, 3.36, -0.80, 0.80, 0.60, 1],
 ];
 
+const bud0 = open => open < 0.01;
 class Lily {
   constructor([x, y, z, size, open, back = 0], index) {
     this.back = back;
     const rnd = this.rnd = random(91 + index * 17);
-    this.size = size * (open < 0.3 ? 0.9 : 1.13); this.target = open; this.now = -1; this.index = index;
+    this.size = size * (open < 0.3 ? 0.9 : 1.13); this.target = open; this.index = index;
+    this.steps = bud0(open) ? 0 : 8; this.keys = [];
     const bud = open < 0.3;
     this.axis = unit(bud ? [x * 0.32, 1, 0.22] : [x * 0.50, (y - 1.75) * 0.42, back ? -1.15 : 1.15]);
     this.base = add([x, y, z], this.axis, -0.42 * this.size);
@@ -192,10 +194,9 @@ class Lily {
       return this.world([out * c - across * s, up, out * s + across * c]);
     }, { ...o, mat: PETAL, extra: open });
   }
-  build(time) {
-    const open = this.target * smooth(this.opens, this.opens + 3.4, time);
-    if (abs(open - this.now) < 1e-4) return null;
-    this.now = open;
+  // açılmanın k. aşaması; aradakileri ekran kartı tamamlar
+  shape(k) {
+    const open = this.steps ? this.target * k / this.steps : 0;
     const mesh = new Mesh(), o = { anchor: () => this.base, birth: () => this.birth };
     for (const inner of [0, 1]) for (const p of this.petals) if (p.inner === inner) this.addPetal(mesh, p, open, o);
     const grow = smooth(0.12, 0.75, open);
@@ -316,7 +317,8 @@ function buildBody() {
 // ---- ekran kartı ----
 const GROW = `
 uniform float T; uniform vec3 spin; uniform vec4 cam; uniform float loose; uniform mat3 turn; uniform vec3 offset;
-layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec2 uv;
+uniform float morph, opened;
+layout(location=0) in vec3 posA; layout(location=1) in vec3 norA; layout(location=6) in vec3 posB; layout(location=7) in vec3 norB; layout(location=2) in vec2 uv;
 layout(location=3) in float mat; layout(location=4) in vec4 from; layout(location=5) in float extra;
 const vec3 L = normalize(vec3(-.42,.70,.72));
 vec3 lightSpace(vec3 p){
@@ -325,6 +327,7 @@ vec3 lightSpace(vec3 p){
 }
 vec3 turnY(vec3 p){ return vec3(p.x*spin.x + p.z*spin.y, p.y, p.z*spin.x - p.x*spin.y); }
 vec3 place(out vec3 n){
+  vec3 pos = mix(posA, posB, morph), nor = mix(norA, norB, morph);
   if (loose > .5) { n = turn * nor; return turn * pos + offset; }
   float a = clamp((T - from.w) / 1.1, 0., 1.); a = 1. - pow(1. - a, 3.);
   a *= 1. + .12 * sin(a * 3.14159);
@@ -342,7 +345,7 @@ const HEAD = "#version 300 es\nprecision highp float;\n";
 const SCENE_V = HEAD + GROW + `
 out vec3 P, N, S; out vec2 q; out float kind, ex;
 void main(){
-  vec3 p = place(N); P = p; q = uv; kind = mat; ex = extra;
+  vec3 p = place(N); P = p; q = uv; kind = mat; ex = mat < .5 && opened >= 0. ? opened : extra;
   S = lightSpace(p + normalize(N + 1e-5) * .012) * .5 + .5;
   float d = 16. - p.z;
   gl_Position = vec4(p.x*cam.x, (p.y - cam.z)*cam.y + cam.w*d, (d - 16.)/8.*d, d);
@@ -506,20 +509,18 @@ function song(bloom) {
 function start() {
   const canvas = document.getElementById("c"), gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
   if (!gl) { document.getElementById("hata").style.display = "grid"; return; }
+  const made = [];
   const program = (vs, fs) => {
-    const p = gl.createProgram();
-    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-      gl.attachShader(p, s);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s;
+    });
+    gl.linkProgram(p); made.push([p, parts]);
     const cache = {};
     return { p, at: name => name in cache ? cache[name] : (cache[name] = gl.getUniformLocation(p, name)) };
   };
   const scene = program(SCENE_V, SCENE_F), shadow = program(SHADOW_V, SHADOW_F);
   const spark = program(SPARK_V, SPARK_F), letter = program(FULL_V, LETTER_F), firefly = program(FIREFLY_V, FIREFLY_F);
+  const check = () => { for (const [p, parts] of made) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) + parts.map(s => gl.getShaderInfoLog(s))); };
 
   const upload = (mesh, old) => {
     const g = old || { vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer() };
@@ -537,6 +538,31 @@ function start() {
   };
   const lilies = HEADS.map((h, k) => new Lily(h, k));
   const still = [upload(buildGreens(lilies)), upload(buildBow()), upload(buildNote())];
+  check();
+  // çiçeğin k. aşamasını hazırla
+  const ready = (l, k) => {
+    if (l.keys[k]) return l.keys[k];
+    const mesh = l.shape(k), n = mesh.v.length / STRIDE, data = new Float32Array(n * 6);
+    if (!l.gpu) l.gpu = upload(mesh);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 6; j++) data[i * 6 + j] = mesh.v[i * STRIDE + j];
+    gl.bindVertexArray(null);
+    const b = l.keys[k] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return b;
+  };
+  const queue = lilies.flatMap(l => Array.from({ length: l.steps + 1 }, (_, k) => ({ l, k, when: k < 2 ? l.birth : l.opens + k * 0.4 }))).sort((a, b) => a.when - b.when);
+  const prepare = ms => { const end = performance.now() + ms; while (queue.length && performance.now() < end) { const q = queue.shift(); ready(q.l, q.k); } };
+  const pose = (l, T) => {
+    const at = l.steps * smooth(l.opens, l.opens + 3.4, T), k = min(Math.floor(at), max(0, l.steps - 1));
+    l.morph = at - k; l.open = l.steps ? l.target * at / l.steps : 0;
+    if (l.pair === k) return;
+    const a = ready(l, k), b = l.steps ? ready(l, k + 1) : null;
+    l.pair = k; gl.bindVertexArray(l.gpu.vao);
+    [[a, 0], [b, 6]].forEach(([buffer, slot]) => {
+      if (!buffer) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      for (const j of [0, 1]) { gl.enableVertexAttribArray(slot + j); gl.vertexAttribPointer(slot + j, 3, gl.FLOAT, false, 24, j * 12); }
+    });
+  };
   const wings = [upload(buildWing(0)), upload(buildWing(1))], body = upload(buildBody());
   const petal = new Mesh();
   petal.surface(14, 8, (u, w) => {
@@ -555,9 +581,9 @@ function start() {
   gl.drawBuffers([gl.NONE]);
 
   const image = gl.createTexture(), depth = gl.createRenderbuffer(), imageBuf = gl.createFramebuffer(), atlas = gl.createTexture();
-  let W = 0, H = 0, cell = [5, 9], cam = [1, 1, 0, 0], dpr = 1;
+  let W = 0, H = 0, cell = [5, 9], cam = [1, 1, 0, 0], dpr = 1, sharp = 2;
   function resize() {
-    dpr = min(2, devicePixelRatio || 1);
+    dpr = min(sharp, devicePixelRatio || 1);
     W = canvas.width = max(1, Math.round(innerWidth * dpr)); H = canvas.height = max(1, Math.round(innerHeight * dpr));
     gl.bindTexture(gl.TEXTURE_2D, image);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -589,14 +615,17 @@ function start() {
   const drift = Array.from({ length: 13 }, (_, i) => ({
     x: (rnd() - 0.5) * 5, z: i % 3 ? 1.5 + rnd() * 0.6 : -1.6, wait: 5 + i * 0.9, fall: 10 + rnd() * 6, a: rnd() * TAU, b: 0.5 + rnd(), size: 0.7 + rnd() * 0.6,
   }));
-  let yaw = 0, aim = 0, angle = 0; // parmakla çevirme
+  let shown = lilies, yaw = 0, aim = 0, angle = 0; // parmakla çevirme
   function drawAll(prog, T) {
     angle = yaw + 0.24 * sin(T * 0.33);
     gl.useProgram(prog.p);
-    gl.uniform1f(prog.at("T"), T); gl.uniform1f(prog.at("loose"), 0);
+    gl.uniform1f(prog.at("T"), T); gl.uniform1f(prog.at("loose"), 0); gl.uniform1f(prog.at("morph"), 0); gl.uniform1f(prog.at("opened"), -1);
     gl.uniform3f(prog.at("spin"), cos(angle), sin(angle), 0); gl.uniform4f(prog.at("cam"), ...cam);
     for (const g of still) { gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); }
-    for (const l of lilies) if (T > l.birth) { gl.bindVertexArray(l.gpu.vao); gl.drawElements(gl.TRIANGLES, l.gpu.count, gl.UNSIGNED_INT, 0); }
+    for (const l of shown) if (T > l.birth) {
+      gl.uniform1f(prog.at("morph"), l.morph); gl.uniform1f(prog.at("opened"), l.open); gl.bindVertexArray(l.gpu.vao); gl.drawElements(gl.TRIANGLES, l.gpu.count, gl.UNSIGNED_INT, 0);
+    }
+    gl.uniform1f(prog.at("morph"), 0); gl.uniform1f(prog.at("opened"), -1);
   }
   function drawDrift(T) {
     gl.uniform1f(scene.at("loose"), 1); gl.bindVertexArray(drifter.vao);
@@ -638,7 +667,7 @@ function start() {
     }
   }
   function frame(T) {
-    for (const l of lilies) { const mesh = l.build(l.back ? Math.floor(T * 8 + l.index / 9) / 8 : T); if (mesh) l.gpu = upload(mesh, l.gpu); }
+    for (const l of shown) if (T > l.birth) pose(l, T);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadeBuf); gl.viewport(0, 0, SHADE, SHADE); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -667,9 +696,18 @@ function start() {
   const safe = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const paint = s => safe(s).replace(/(\/\/.*$)|\b(const|let|for|of|if|else|return|new|class|function|float|vec[234]|void|int|uniform|out|in)\b|\b(sin|cos|exp|sqrt|smooth|mix|min|max|pow|dot|normalize|cross|add|unit)(?=\()|(\b\d*\.?\d+\b)/g,
     (all, y, k, m) => `<i class="${y ? "y" : k ? "k" : m ? "m" : "n"}" style="font-style:normal">${all}</i>`);
-  const page = source.map((s, k) => `<div class="s"><b>${k + 1}</b><span>${paint(s) || " "}</span></div>`).join("");
-  flow.innerHTML = `<div>${page}</div><div>${page}</div>`;
-  let tall = 1; const measure = () => { tall = flow.firstChild.offsetHeight; }; measure(); addEventListener("resize", measure);
+  const rows = []; let next = 46, gone = 0, tall = 0;
+  const scroll = by => {
+    gone += by;
+    while (rows.length && gone >= rows[0].h) { const row = rows.shift(); gone -= row.h; tall -= row.h; row.el.remove(); }
+    while (tall - gone < innerHeight * 0.28 + 40) {
+      const el = document.createElement("div"), k = next++ % source.length;
+      el.className = "s"; el.innerHTML = `<b>${k + 1}</b><span>${paint(source[k]) || " "}</span>`;
+      flow.append(el); const h = el.offsetHeight || 19; rows.push({ el, h }); tall += h;
+    }
+    flow.style.transform = `translateY(${-gone}px)`;
+  };
+  addEventListener("resize", () => { tall = 0; for (const row of rows) tall += row.h = row.el.offsetHeight || 19; });
 
   const fixed = /t=([\d.]+)/.exec(location.hash);
   let begin = Infinity;
@@ -716,16 +754,26 @@ function start() {
   song(bloom);
   const view = /a=(-?[\d.]+)/.exec(location.hash);
   if (view) yaw = aim = view[1] * PI / 180;
+  let before = 0, slow = 0, count = 0;
   const tick = now => {
-    yaw += (aim - yaw) * 0.16;
-    const T = fixed ? +fixed[1] : begin === Infinity ? 0 : max(0, (now - begin) / 1000);
-    frame(T);
-    flow.style.transform = `translateY(${-(((fixed ? T : now / 1000) * 34 + 900) % tall)}px)`;
+    const gap = min(100, now - before); before = now;
+    yaw += (aim - yaw) * (1 - 0.84 ** (gap / 16.7));
+    const waiting = !fixed && begin === Infinity, T = fixed ? +fixed[1] : waiting ? 0 : max(0, (now - begin) / 1000);
+    if (!waiting) frame(T);
+    prepare(waiting ? 7 : 3);
+    scroll(fixed ? 0 : gap * 0.034);
+    // telefon zorlanıyorsa çözünürlüğü biraz düşür
+    if (!waiting && !fixed && gap < 100) {
+      slow += gap;
+      if (++count === 45) { if (slow / count > 40 && sharp > 1) { sharp = min(sharp, devicePixelRatio || 1) - 0.5; sharp = max(1, sharp); resize(); } slow = count = 0; }
+    }
     requestAnimationFrame(tick);
   };
+  // ekran kartını dokunmadan önce ısıt
+  shown = [lilies[0]]; frame(12); shown = lilies; frame(0);
   requestAnimationFrame(tick);
 }
-start();
+requestAnimationFrame(() => setTimeout(start)); // önce yazı görünsün
 </script>
 </body>
 </html>
